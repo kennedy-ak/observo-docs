@@ -183,6 +183,21 @@ except Exception:
 `capture_exception()` never raises — capture failures are written to stderr so
 they cannot crash the host application.
 
+#### Alerting on errors
+
+Error tracking integrates with the alerting engine. Create an alert rule with
+one of these types to be notified (email / webhook / Slack / Discord):
+
+| Rule type | Fires when |
+|-----------|-----------|
+| `error_new` | a brand-new issue is seen for the first time |
+| `error_regression` | a previously *resolved* issue recurs |
+| `error_spike` | error-event count in the time window crosses a threshold |
+
+`error_new` and `error_regression` fire in real time at ingest; `error_spike`
+is evaluated on the periodic alert-monitoring run. All honor the rule's
+cooldown period.
+
 ### Health Check
 
 **GET** `/api/v1/health/`
