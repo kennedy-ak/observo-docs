@@ -105,6 +105,84 @@ Ingest log entries.
 - `401`: Unauthorized
 - `500`: Server Error
 
+### Error Event Endpoint
+
+**POST** `/api/v1/events/`
+
+Ingest a structured error event. The server fingerprints it and groups identical
+errors into a single **Issue** (deduplication), tracking occurrence counts,
+affected users, and first/last-seen times. A previously *resolved* issue that
+recurs is automatically reopened as a **regression**.
+
+**Headers:**
+- `X-Project-ID`: Project ID
+- `Authorization`: `Bearer <api_key>`
+- `Content-Type`: `application/json`
+
+**Request Body:**
+```json
+{
+  "level": "ERROR",
+  "message": "division by zero",
+  "exception_type": "ZeroDivisionError",
+  "exception_value": "division by zero",
+  "stack_frames": [
+    {"filename": "views.py", "module": "app.views", "function": "checkout",
+     "lineno": 42, "in_app": true}
+  ],
+  "request_id": "abc-123",
+  "user_id": "42",
+  "environment": "production",
+  "release": "1.4.0",
+  "tags": {"server": "web-01"},
+  "context": {"runtime": "python 3.12"}
+}
+```
+
+Only `message` is required. `stack_frames` is preferred for grouping; when absent
+the (normalized) `message` is used as the grouping key.
+
+**Response (Success):**
+```json
+{
+  "status": "success",
+  "issue_id": 17,
+  "is_new_issue": true,
+  "is_regression": false,
+  "times_seen": 1
+}
+```
+
+**Status Codes:**
+- `201`: Created
+- `400`: Bad Request (e.g. missing `message`)
+- `401`: Unauthorized
+- `429`: Too Many Requests (rate limit: 1000/min per project)
+
+#### Python SDK
+
+The `observo-handler` package (v1.2.0+) ships exceptions for you:
+
+```python
+from observo_handler import init_error_tracking, capture_exception
+
+init_error_tracking(
+    project_id="your-project-id",
+    api_key="your-api-key",
+    observo_url="https://observo.digitalrepublic.space/api/v1/events/",
+    environment="production",
+    release="1.4.0",
+)
+
+try:
+    risky()
+except Exception:
+    capture_exception()   # ships type, value, structured frames, request_id
+```
+
+`capture_exception()` never raises — capture failures are written to stderr so
+they cannot crash the host application.
+
 ### Health Check
 
 **GET** `/api/v1/health/`
